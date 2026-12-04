@@ -20,9 +20,9 @@ on:
           - all-surfaces
           - smoke
       ref:
-        description: "pNiquitao git ref (branch, tag or SHA). nightly always tests main."
+        description: "pNiquitao git ref (branch, tag or SHA). nightly always tests develop, the branch the lab deploys."
         type: string
-        default: main
+        default: develop
       force:
         description: "nightly only: skip the product-merge gate"
         type: boolean
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   gate:
-    name: Check for a new pNiquitao main commit
+    name: Check for a new pNiquitao develop commit
     # Runs on the fallback cron and on dispatches from the lab, which pass
     # gate=true so the external trigger respects the same tested-SHA marker.
     if: github.event_name == 'schedule' || inputs.gate == true
@@ -47,7 +47,7 @@ jobs:
       run: ${{ steps.decide.outputs.run }}
       sha: ${{ steps.latest.outputs.sha }}
     steps:
-      - name: Latest pNiquitao main
+      - name: Latest pNiquitao develop
         id: latest
         env:
           SSH_KEY: ${{ secrets.PNIQUITAO_DEPLOY_KEY }}
@@ -56,14 +56,14 @@ jobs:
           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$key"
           chmod 600 "$key"
           sha="$(GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
-            git ls-remote git@github.com:Ben-Gonzalez-97/pNiquitao.git refs/heads/main | cut -f1)"
+            git ls-remote git@github.com:Ben-Gonzalez-97/pNiquitao.git refs/heads/develop | cut -f1)"
           rm -f "$key"
           if [ -z "$sha" ]; then
             echo "::error::PNIQUITAO_DEPLOY_KEY cannot read Ben-Gonzalez-97/pNiquitao. Add the public key as a read-only deploy key on that repository."
             exit 1
           fi
           echo "sha=${sha}" >> "$GITHUB_OUTPUT"
-          echo "latest main: ${sha}"
+          echo "latest develop: ${sha}"
 
       - name: Restore tested marker
         id: marker
@@ -97,10 +97,10 @@ jobs:
   e2e:
     # github.event.inputs: the inputs context only exists for dispatch/call events.
     # GitHub shows the raw ${{ ... }} text for jobs it skips (observed on schedule runs).
-    name: ${{ github.event.inputs.suite || 'nightly' }} · pNiquitao@${{ github.event.inputs.ref || 'main' }}
+    name: ${{ github.event.inputs.suite || 'nightly' }} · pNiquitao@${{ github.event.inputs.ref || 'develop' }}
     needs: gate
     # Manual dispatch runs unless it asks for the gate; gated runs only run when the
-    # gate says the current pNiquitao/main SHA has not been tested yet.
+    # gate says the current pNiquitao/develop SHA has not been tested yet.
     if: always() && (needs.gate.outputs.run == 'true' || (github.event_name == 'workflow_dispatch' && inputs.gate != true))
     # Serialize the heavy job: a manual run never overlaps the nightly.
     concurrency:
@@ -136,25 +136,25 @@ jobs:
           printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$key"
           chmod 600 "$key"
           sha="$(GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts" \
-            git ls-remote git@github.com:Ben-Gonzalez-97/pNiquitao.git refs/heads/main | cut -f1)"
+            git ls-remote git@github.com:Ben-Gonzalez-97/pNiquitao.git refs/heads/develop | cut -f1)"
           rm -f "$key"
           if [ -z "$sha" ]; then
             echo "::error::PNIQUITAO_DEPLOY_KEY cannot read Ben-Gonzalez-97/pNiquitao. Add the public key as a read-only deploy key on that repository."
             exit 1
           fi
-          echo "pNiquitao main: ${sha}"
+          echo "pNiquitao develop: ${sha}"
 
       - name: Checkout pNiquitao (e2e tree)
         uses: actions/checkout@v7.0.1
         with:
           repository: Ben-Gonzalez-97/pNiquitao
-          ref: ${{ inputs.ref || 'main' }}
+          ref: ${{ inputs.ref || 'develop' }}
           ssh-key: ${{ secrets.PNIQUITAO_DEPLOY_KEY }}
           path: pNiquitao
           # Only materialize e2e/ and docs/qa/ (role accounts the kit reads from
           # docs/qa/CREDENCIALES.md; without it the role-matrix and audit specs skip).
-          # Full history is still fetched because nightly.sh needs origin/main,
-          # product-path diffs and `git archive origin/main e2e`.
+          # Full history is still fetched because nightly.sh needs origin/develop,
+          # product-path diffs and `git archive origin/develop e2e`.
           sparse-checkout: |
             e2e
             docs/qa
@@ -187,7 +187,7 @@ jobs:
           run_install: false
 
       - name: Resolve Node version from pNiquitao
-        # pNiquitao/main pins the runtime in e2e/package.json (engines.node) and bumps it
+        # pNiquitao/develop pins the runtime in e2e/package.json (engines.node) and bumps it
         # without warning. Following it here turns an overnight install failure caused by
         # a stale pin (for example ^26 while this workflow used 22) into a non-issue.
         id: node_version
@@ -236,12 +236,12 @@ jobs:
         env:
           SUITE: ${{ inputs.suite || 'nightly' }}
           FORCE: ${{ inputs.force }}
-          PN_REF: ${{ inputs.ref || 'main' }}
+          PN_REF: ${{ inputs.ref || 'develop' }}
         run: |
           echo "suite=${SUITE} ref=${PN_REF}"
           code=0
-          if [ "$SUITE" = "nightly" ] && [ "$PN_REF" != "main" ]; then
-            echo "::error::suite=nightly always tests pNiquitao main; use functional, stress, all-surfaces or smoke for another ref"
+          if [ "$SUITE" = "nightly" ] && [ "$PN_REF" != "develop" ]; then
+            echo "::error::suite=nightly always tests pNiquitao develop (the lab branch); use functional, stress, all-surfaces or smoke for another ref"
             code=64
           else
             case "$SUITE" in
@@ -422,15 +422,15 @@ jobs:
       - name: Mark pNiquitao SHA as processed
         # Only a suite that actually ran may mark the SHA. An empty exit means the step was
         # skipped (checkout, install or setup failed), and exit=2 means FAILED-INFRA (lab
-        # not ready or deploy behind main): both must leave the SHA unmarked so the next
+        # not ready or deploy behind develop): both must leave the SHA unmarked so the next
         # nightly retries it instead of silently skipping a build nobody tested.
-        if: always() && (github.event_name == 'schedule' || inputs.gate == true) && (inputs.ref || 'main') == 'main' && (inputs.suite || 'nightly') == 'nightly' && needs.gate.outputs.sha != '' && (steps.suite.outputs.exit == '0' || steps.suite.outputs.exit == '1')
+        if: always() && (github.event_name == 'schedule' || inputs.gate == true) && (inputs.ref || 'develop') == 'develop' && (inputs.suite || 'nightly') == 'nightly' && needs.gate.outputs.sha != '' && (steps.suite.outputs.exit == '0' || steps.suite.outputs.exit == '1')
         env:
           SHA: ${{ needs.gate.outputs.sha }}
         run: printf '%s\n' "$SHA" > .tested-sha
 
       - name: Save processed marker
-        if: always() && (github.event_name == 'schedule' || inputs.gate == true) && (inputs.ref || 'main') == 'main' && (inputs.suite || 'nightly') == 'nightly' && needs.gate.outputs.sha != '' && (steps.suite.outputs.exit == '0' || steps.suite.outputs.exit == '1')
+        if: always() && (github.event_name == 'schedule' || inputs.gate == true) && (inputs.ref || 'develop') == 'develop' && (inputs.suite || 'nightly') == 'nightly' && needs.gate.outputs.sha != '' && (steps.suite.outputs.exit == '0' || steps.suite.outputs.exit == '1')
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
