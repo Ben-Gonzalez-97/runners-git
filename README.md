@@ -16,7 +16,7 @@ This repository is public on purpose:
 ```text
 GitHub (public repo)                 GitHub-hosted runner (ubuntu-latest, ephemeral)
 +-------------------------+          +---------------------------------------------+
-| runners-git             |          | gate: read latest pNiquitao/main SHA (SSH)   |
+| runners-git             |          | gate: read latest pNiquitao/develop SHA (SSH) |
 |  .github/workflows/     |   job    |       skip if that SHA is already tested    |
 |    e2e-heavy.yml  ------+--------->| e2e: 1. sparse checkout of pNiquitao/e2e     |
 +-------------------------+          |      2. pnpm install + Playwright Chromium  |
@@ -31,8 +31,8 @@ GitHub (public repo)                 GitHub-hosted runner (ubuntu-latest, epheme
 The checkout uses `sparse-checkout` for `e2e` and `docs/qa`: only those working trees are
 materialized. `docs/qa/CREDENCIALES.md` holds the per-role lab accounts the role-matrix
 and transaction-audit specs need; without it they skip.
-Full git history is still fetched because `nightly.sh` needs `origin/main`, product-path
-diffs and `git archive origin/main e2e`.
+Full git history is still fetched because `nightly.sh` needs `origin/develop`, product-path
+diffs and `git archive origin/develop e2e`.
 
 ## Workflow
 
@@ -45,11 +45,11 @@ Inputs:
 | Input | Default | Meaning |
 |-------|---------|---------|
 | `suite` | `nightly` | `nightly`, `functional`, `stress`, `all-surfaces` or `smoke`; a manual dispatch bypasses the gate |
-| `ref` | `main` | `pNiquitao` ref to test; `nightly` always tests `main` and rejects other refs |
+| `ref` | `develop` | `pNiquitao` ref to test; `nightly` always tests `develop` (the branch the lab deploys) and rejects other refs |
 | `force` | `false` | `nightly` only: skip the product-merge gate |
-| `gate` | `false` | External trigger: run the SHA gate and write the tested marker. The lab sends `true`; only `suite=nightly` on `ref=main` marks a SHA |
+| `gate` | `false` | External trigger: run the SHA gate and write the tested marker. The lab sends `true`; only `suite=nightly` on `ref=develop` marks a SHA |
 
-> `nightly.sh run` also waits for the lab deployment to match `main` (30 min by default)
+> `nightly.sh run` also waits for the lab deployment to match `develop` (30 min by default)
 > and exits `2` (`FAILED-INFRA`) otherwise. Deploy the lab first, or run
 > `suite: functional|stress|smoke` to skip that precondition.
 
@@ -115,11 +115,11 @@ A sender workflow in `pNiquitao` would need its own Actions minutes, which are e
 Instead, the nightly run (lab dispatch or fallback cron) checks whether there is something
 new to test:
 
-1. The `gate` job reads the latest `pNiquitao/main` SHA over SSH with the read-only deploy key.
+1. The `gate` job reads the latest `pNiquitao/develop` SHA over SSH with the read-only deploy key.
 2. It looks up the Actions cache key `pni-tested-<sha>`.
 3. If the key exists, the heavy job is skipped (that exact commit was already tested).
 4. If it does not exist, the heavy job runs and, after the suite actually executed
-   (exit `0` or `1`), saves the marker. Only `suite=nightly` on `ref=main` marks a SHA,
+   (exit `0` or `1`), saves the marker. Only `suite=nightly` on `ref=develop` marks a SHA,
    so a gated smoke test cannot hide an untested commit.
 
 So the nightly runs at 23:00 Venezuela time and covers every commit merged during the
@@ -130,7 +130,7 @@ moment.
 A failed suite (exit `1`) is also marked as processed to avoid repeating the same
 failure every night; use `workflow_dispatch` to retry it manually. A run that never
 reached the suite (checkout, `pnpm install`, Playwright setup) and a `FAILED-INFRA`
-result (exit `2`: lab down or deploy behind `main`) are **not** marked, so the next
+result (exit `2`: lab down or deploy behind `develop`) are **not** marked, so the next
 nightly retries them instead of silently skipping an untested commit.
 
 If you later want exact push-triggered runs, add a `repository_dispatch` sender in
@@ -143,7 +143,7 @@ If you later want exact push-triggered runs, add a `repository_dispatch` sender 
   `suite: stress` as two separate manual runs.
 - **Lab reachability.** GitHub-hosted runners use dynamic public IPs. If the lab has an
   IP allowlist, the run will fail; `suite: smoke` is the fastest way to check.
-- **Lab deploy precondition.** `nightly` requires the lab deployment to match `main`;
+- **Lab deploy precondition.** `nightly` requires the lab deployment to match `develop`;
   otherwise it waits 30 minutes and exits `FAILED-INFRA`.
 - **Scheduled workflows** are disabled after 60 days without repository activity.
 - **The fallback cron is best-effort.** The fallback `schedule` is `30 5 * * *` UTC
