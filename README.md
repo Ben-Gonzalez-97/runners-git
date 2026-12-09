@@ -29,8 +29,9 @@ GitHub (public repo)                 GitHub-hosted runner (ubuntu-latest, epheme
 ```
 
 The checkout uses `sparse-checkout` for `e2e` and `docs/qa`: only those working trees are
-materialized. `docs/qa/CREDENCIALES.md` holds the per-role lab accounts the role-matrix
-and transaction-audit specs need; without it they skip.
+materialized. The per-role lab accounts the role-matrix and transaction-audit specs need
+come from the `E2E_USER_<ROLE>` / `E2E_PASSWORD_<ROLE>` secrets; `docs/qa/CREDENCIALES.md`
+lists the accounts but no passwords.
 Full git history is still fetched because `nightly.sh` needs `origin/develop`, product-path
 diffs and `git archive origin/develop e2e`.
 
@@ -62,10 +63,13 @@ Create these in **Settings -> Secrets and variables -> Actions**:
 | `PNIQUITAO_DEPLOY_KEY` | yes | OpenSSH private key whose public half is a **read-only deploy key** on `Ben-Gonzalez-97/pNiquitao` |
 | `E2E_BASE_URL` | yes | Lab origin (for example `https://lab.example`) |
 | `E2E_USER_GERENTE` / `E2E_PASSWORD_GERENTE` | yes | Lab manager credentials |
-| `E2E_USER_OPERADOR` / `E2E_PASSWORD_OPERADOR` | no | Operator role |
+| `E2E_USER_OPERADOR` / `E2E_PASSWORD_OPERADOR` | yes | Operator role |
+| `E2E_USER_CLIENTE` / `E2E_PASSWORD_CLIENTE` | yes | Client role |
+| `E2E_USER_DESARROLLADOR` / `E2E_PASSWORD_DESARROLLADOR` | yes | Developer role |
+| `E2E_USER_AUDITOR` / `E2E_PASSWORD_AUDITOR` | yes | Auditor role |
+| `E2E_USER_PAGADOR` / `E2E_PASSWORD_PAGADOR` | yes | Payer role |
 | `E2E_OBS_LOGS_URL`, `E2E_OBS_USER`, `E2E_OBS_PASSWORD` | no | VictoriaLogs observability |
 | `E2E_GLITCHTIP_URL`, `E2E_GLITCHTIP_EMAIL`, `E2E_GLITCHTIP_PASSWORD` | no | GlitchTip observability |
-| `E2E_CREDENTIALS_FILE` | no | Overrides the role-matrix credentials file path on the runner (default: the checked-out `docs/qa/CREDENCIALES.md`) |
 | `E2E_ARTIFACTS_SSH_PUBLIC_KEY` | no | OpenSSH **public** key used by `age` to encrypt the GitHub copy of the raw artifacts (not sensitive) |
 | `E2E_ARTIFACTS_SSH_KEY` | no | Private key whose public half is restricted to the `receive` command on the lab (lab copy) |
 | `E2E_ARTIFACTS_TARGET` | no | SSH target for the lab copy, for example `deploy@203.0.113.10` |
