@@ -119,13 +119,20 @@ jobs:
       E2E_PASSWORD_GERENTE: ${{ secrets.E2E_PASSWORD_GERENTE }}
       E2E_USER_OPERADOR: ${{ secrets.E2E_USER_OPERADOR }}
       E2E_PASSWORD_OPERADOR: ${{ secrets.E2E_PASSWORD_OPERADOR }}
+      E2E_USER_CLIENTE: ${{ secrets.E2E_USER_CLIENTE }}
+      E2E_PASSWORD_CLIENTE: ${{ secrets.E2E_PASSWORD_CLIENTE }}
+      E2E_USER_DESARROLLADOR: ${{ secrets.E2E_USER_DESARROLLADOR }}
+      E2E_PASSWORD_DESARROLLADOR: ${{ secrets.E2E_PASSWORD_DESARROLLADOR }}
+      E2E_USER_AUDITOR: ${{ secrets.E2E_USER_AUDITOR }}
+      E2E_PASSWORD_AUDITOR: ${{ secrets.E2E_PASSWORD_AUDITOR }}
+      E2E_USER_PAGADOR: ${{ secrets.E2E_USER_PAGADOR }}
+      E2E_PASSWORD_PAGADOR: ${{ secrets.E2E_PASSWORD_PAGADOR }}
       E2E_OBS_LOGS_URL: ${{ secrets.E2E_OBS_LOGS_URL }}
       E2E_OBS_USER: ${{ secrets.E2E_OBS_USER }}
       E2E_OBS_PASSWORD: ${{ secrets.E2E_OBS_PASSWORD }}
       E2E_GLITCHTIP_URL: ${{ secrets.E2E_GLITCHTIP_URL }}
       E2E_GLITCHTIP_EMAIL: ${{ secrets.E2E_GLITCHTIP_EMAIL }}
       E2E_GLITCHTIP_PASSWORD: ${{ secrets.E2E_GLITCHTIP_PASSWORD }}
-      E2E_CREDENTIALS_FILE: ${{ secrets.E2E_CREDENTIALS_FILE }}
       E2E_FX_COMMISSION: "1"
     steps:
       - name: Check pNiquitao access
@@ -172,7 +179,15 @@ jobs:
       - name: Check required secrets
         run: |
           missing=0
-          for v in E2E_BASE_URL E2E_USER_GERENTE E2E_PASSWORD_GERENTE; do
+          # Every role the role-matrix and transaction-audit specs use is required:
+          # a missing pair would make those specs skip and the run look green.
+          for v in E2E_BASE_URL \
+            E2E_USER_GERENTE E2E_PASSWORD_GERENTE \
+            E2E_USER_OPERADOR E2E_PASSWORD_OPERADOR \
+            E2E_USER_CLIENTE E2E_PASSWORD_CLIENTE \
+            E2E_USER_DESARROLLADOR E2E_PASSWORD_DESARROLLADOR \
+            E2E_USER_AUDITOR E2E_PASSWORD_AUDITOR \
+            E2E_USER_PAGADOR E2E_PASSWORD_PAGADOR; do
             if [ -z "${!v:-}" ]; then
               echo "::error::Missing required secret: $v"
               missing=1
